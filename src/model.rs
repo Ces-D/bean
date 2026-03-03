@@ -1,10 +1,7 @@
 use anyhow::{Context, bail};
-use chrono::{DateTime, Utc};
-use std::{
-    fmt::{self, Display},
-    path::PathBuf,
-    str::FromStr,
-};
+use chrono::{TimeZone, Utc};
+use chrono_tz::America::New_York;
+use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 const DATE_FORMAT: &str = "%x %I:%M%p";
 const SEPARATOR: &str = " || ";
@@ -60,12 +57,12 @@ impl Category {
 }
 
 pub struct DataRow {
-    dt: chrono::DateTime<Utc>,
+    dt: chrono::DateTime<chrono_tz::Tz>,
     message: String,
 }
 
 impl Display for DataRow {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{}{}{}",
@@ -83,7 +80,10 @@ impl FromStr for DataRow {
             .split_once(SEPARATOR)
             .with_context(|| "missing separator")?;
         let naive = chrono::NaiveDateTime::parse_from_str(dt_part, DATE_FORMAT)?;
-        let dt = DateTime::from_naive_utc_and_offset(naive, Utc);
+        let dt = New_York
+            .from_local_datetime(&naive)
+            .single()
+            .context("ambiguous or invalid local time")?;
         Ok(DataRow {
             dt,
             message: message.to_string(),
@@ -94,7 +94,7 @@ impl FromStr for DataRow {
 impl DataRow {
     pub fn new(message: String) -> Self {
         Self {
-            dt: Utc::now(),
+            dt: Utc::now().with_timezone(&New_York),
             message,
         }
     }
